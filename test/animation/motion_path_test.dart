@@ -71,13 +71,43 @@ void main() {
       expect(end.x, closeTo(start.x, 0.001));
       expect(end.y, closeTo(start.y, 0.001));
 
-      // Both point up the left side, and they are not identical: the heading is
-      // the direction of a flattened chord, so arriving reads -95.52 and leaving
-      // reads -84.48, either side of the -90 the real tangent has. What matters
-      // is that the two are a few degrees apart rather than a turn apart.
-      expect(end.angleInDegrees, closeTo(-95.52, 0.01));
-      expect(start.angleInDegrees, closeTo(-84.48, 0.01));
-      expect((end.angleInDegrees - start.angleInDegrees).abs(), lessThan(20));
+      // Both cubics meet with a vertical tangent on the left side. Heading used
+      // to come from a flattened chord, so arriving read about -95.52 and
+      // leaving about -84.48 — either side of the -90 the real tangent has —
+      // and the arrow snapped about 11 degrees every time the loop restarted.
+      // The derivative of each cubic at the join is exactly (0, −something).
+      expect(end.angleInDegrees, closeTo(-90, 0.001));
+      expect(start.angleInDegrees, closeTo(-90, 0.001));
+    });
+
+    test('takes its heading from the curve\'s tangent, not a chord', () {
+      // 48 samples across the two cubics. With chord headings, samples that
+      // landed in the same chord reported an identical angle (14/15 and 32/33
+      // on this track). Tangents advance with the parameter, so neighbouring
+      // samples differ — except where the path itself is straight.
+      final MotionPath path = MotionPath.parse(closedTrack)!;
+      final List<double> angles = <double>[
+        for (var i = 0; i < 48; i += 1) path.sampleAtFraction(i / 48).angleInDegrees,
+      ];
+
+      for (var i = 1; i < angles.length; i += 1) {
+        expect(
+          angles[i],
+          isNot(angles[i - 1]),
+          reason:
+              'samples $i and ${i - 1} shared a chord heading '
+              '(${angles[i].toStringAsFixed(2)})',
+        );
+      }
+    });
+
+    test('a line\'s heading is still the line itself', () {
+      // Lines are unaffected: a line's chord is its tangent. Pinned so that
+      // remembering cubics for differentiation does not change the line path.
+      final MotionPath path = MotionPath.parse('M0 0 L10 0 L10 10')!;
+
+      expect(path.sampleAtFraction(0.25).angleInDegrees, closeTo(0, 0.001));
+      expect(path.sampleAtFraction(0.75).angleInDegrees, closeTo(90, 0.001));
     });
 
     test('takes the heading from a chord that has one', () {
