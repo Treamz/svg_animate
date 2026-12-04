@@ -71,13 +71,43 @@ void main() {
       expect(end.x, closeTo(start.x, 0.001));
       expect(end.y, closeTo(start.y, 0.001));
 
-      // Both point up the left side, and they are not identical: the heading is
-      // the direction of a flattened chord, so arriving reads -95.52 and leaving
-      // reads -84.48, either side of the -90 the real tangent has. What matters
-      // is that the two are a few degrees apart rather than a turn apart.
-      expect(end.angleInDegrees, closeTo(-95.52, 0.01));
-      expect(start.angleInDegrees, closeTo(-84.48, 0.01));
-      expect((end.angleInDegrees - start.angleInDegrees).abs(), lessThan(20));
+      // Both cubics meet with a vertical tangent on the left side. Heading used
+      // to come from a flattened chord, so arriving read about -95.52 and
+      // leaving about -84.48 — either side of the -90 the real tangent has —
+      // and the arrow snapped about 11 degrees every time the loop restarted.
+      // The derivative of each cubic at the join is exactly (0, −something).
+      expect(end.angleInDegrees, closeTo(-90, 0.001));
+      expect(start.angleInDegrees, closeTo(-90, 0.001));
+    });
+
+    test('takes its heading from the curve\'s tangent, not a chord', () {
+      // 48 samples across the two cubics. With chord headings, samples that
+      // landed in the same chord reported an identical angle (14/15 and 32/33
+      // on this track). Tangents advance with the parameter, so neighbouring
+      // samples differ — except where the path itself is straight.
+      final MotionPath path = MotionPath.parse(closedTrack)!;
+      final List<double> angles = <double>[
+        for (var i = 0; i < 48; i += 1) path.sampleAtFraction(i / 48).angleInDegrees,
+      ];
+
+      for (var i = 1; i < angles.length; i += 1) {
+        expect(
+          angles[i],
+          isNot(angles[i - 1]),
+          reason:
+              'samples $i and ${i - 1} shared a chord heading '
+              '(${angles[i].toStringAsFixed(2)})',
+        );
+      }
+    });
+
+    test('a line\'s heading is still the line itself', () {
+      // Lines are unaffected: a line's chord is its tangent. Pinned so that
+      // remembering cubics for differentiation does not change the line path.
+      final MotionPath path = MotionPath.parse('M0 0 L10 0 L10 10')!;
+
+      expect(path.sampleAtFraction(0.25).angleInDegrees, closeTo(0, 0.001));
+      expect(path.sampleAtFraction(0.75).angleInDegrees, closeTo(90, 0.001));
     });
 
     test('takes the heading from a chord that has one', () {
@@ -106,6 +136,48 @@ void main() {
       expect(sample.x, 8);
       expect(sample.y, 24);
       expect(sample.angleInDegrees, 0, reason: 'there is no direction to be had');
+    });
+
+    group('stationary cubic endpoints', () {
+      test('leaves a stationary start along the limiting tangent', () {
+        // P1 == P0, so the derivative is zero at t = 0, yet the curve departs
+        // toward P2 (straight down), not along a later part of the curve.
+        final MotionPath path = MotionPath.parse('M0 0 C0 0 0 100 100 100')!;
+
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(90, 1e-9));
+      });
+
+      test('arrives at a stationary end along the limiting tangent', () {
+        // P2 == P3, so the derivative is zero at t = 1; the curve arrives from
+        // P1 (0, 100) heading straight right.
+        final MotionPath path = MotionPath.parse('M0 0 C0 100 100 100 100 100')!;
+
+        expect(path.sampleAtFraction(1).angleInDegrees, closeTo(0, 1e-9));
+      });
+
+      test('falls back to P3 - P0 when both start controls sit on the start', () {
+        final MotionPath path = MotionPath.parse('M0 0 C0 0 0 0 100 100')!;
+
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(45, 1e-9));
+      });
+
+      test('falls back to P3 - P0 when both end controls sit on the end', () {
+        final MotionPath path = MotionPath.parse('M0 0 C100 100 100 100 100 100')!;
+
+        expect(path.sampleAtFraction(1).angleInDegrees, closeTo(45, 1e-9));
+      });
+
+      test('keeps the interior behaviour at a cusp', () {
+        // The derivative of this curve is P1 - P0 + 2(P2 - P1) + (P3 - P2) = 0
+        // at t = 0.5. That is interior, not an endpoint, so no limit applies
+        // and the heading must stay finite and come from the curve itself.
+        final MotionPath path = MotionPath.parse('M0 0 C100 0 0 50 100 -50')!;
+
+        for (var i = 0; i <= 20; i += 1) {
+          expect(path.sampleAtFraction(i / 20).angleInDegrees.isFinite, isTrue);
+        }
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(0, 1e-9));
+      });
     });
   });
 }

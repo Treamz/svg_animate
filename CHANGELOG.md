@@ -1,3 +1,13 @@
+## Unreleased
+
+* Takes a motion path's heading from the curve's tangent rather than from a
+  flattened chord. Cubics still flatten for position and arc length, but each
+  chord remembers its source curve so the sample can differentiate it.
+  Arriving and leaving a closed join used to straddle the real tangent by
+  several degrees either side — about -95.52 and -84.48 against -90 on the
+  orbit track — and the rotation advanced in steps wherever two samples shared
+  a chord. Lines are unchanged: a line's chord is already its tangent.
+
 ## 0.8.0
 
 * Morphs `d`. Path data was held as a single keyword, so an animated `d` kept
