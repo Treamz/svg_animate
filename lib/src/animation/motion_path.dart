@@ -103,6 +103,36 @@ class _CubicChord {
       a * (y1 - y0) + b * (y2 - y1) + c * (y3 - y2),
     );
   }
+
+  /// The direction of travel at parameter [t], which is [derivativeAt] except
+  /// at the two ends of the cubic.
+  ///
+  /// An end whose control point sits on it has a zero derivative there, yet
+  /// the curve still leaves (or arrives) in a definite direction: the limit of
+  /// the derivative. At `t == 0` with `P1 == P0` that is `P2 - P0`, then
+  /// `P3 - P0` if that vanishes too; `t == 1` is symmetric, using `P3 - P2`,
+  /// `P3 - P1` and `P3 - P0`. Anywhere else a zero derivative is a cusp and
+  /// stays zero.
+  (double, double) tangentAt(double t) {
+    final (double dx, double dy) = derivativeAt(t);
+    if (dx != 0 || dy != 0) {
+      return (dx, dy);
+    }
+    if (t == 0) {
+      for (final (double, double) p in <(double, double)>[(x2, y2), (x3, y3)]) {
+        if (p.$1 != x0 || p.$2 != y0) {
+          return (p.$1 - x0, p.$2 - y0);
+        }
+      }
+    } else if (t == 1) {
+      for (final (double, double) p in <(double, double)>[(x2, y2), (x1, y1), (x0, y0)]) {
+        if (p.$1 != x3 || p.$2 != y3) {
+          return (x3 - p.$1, y3 - p.$2);
+        }
+      }
+    }
+    return (dx, dy);
+  }
 }
 
 /// An SVG path flattened into a polyline that can be sampled by arc length.
@@ -276,7 +306,7 @@ class MotionPath implements PathProxy {
     late final double dy;
     if (cubic != null) {
       final double t = cubic.t0 + (cubic.t1 - cubic.t0) * localT;
-      final (double derivX, double derivY) = cubic.derivativeAt(t);
+      final (double derivX, double derivY) = cubic.tangentAt(t);
       dx = derivX;
       dy = derivY;
     } else {

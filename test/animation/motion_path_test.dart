@@ -137,5 +137,47 @@ void main() {
       expect(sample.y, 24);
       expect(sample.angleInDegrees, 0, reason: 'there is no direction to be had');
     });
+
+    group('stationary cubic endpoints', () {
+      test('leaves a stationary start along the limiting tangent', () {
+        // P1 == P0, so the derivative is zero at t = 0, yet the curve departs
+        // toward P2 (straight down), not along a later part of the curve.
+        final MotionPath path = MotionPath.parse('M0 0 C0 0 0 100 100 100')!;
+
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(90, 1e-9));
+      });
+
+      test('arrives at a stationary end along the limiting tangent', () {
+        // P2 == P3, so the derivative is zero at t = 1; the curve arrives from
+        // P1 (0, 100) heading straight right.
+        final MotionPath path = MotionPath.parse('M0 0 C0 100 100 100 100 100')!;
+
+        expect(path.sampleAtFraction(1).angleInDegrees, closeTo(0, 1e-9));
+      });
+
+      test('falls back to P3 - P0 when both start controls sit on the start', () {
+        final MotionPath path = MotionPath.parse('M0 0 C0 0 0 0 100 100')!;
+
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(45, 1e-9));
+      });
+
+      test('falls back to P3 - P0 when both end controls sit on the end', () {
+        final MotionPath path = MotionPath.parse('M0 0 C100 100 100 100 100 100')!;
+
+        expect(path.sampleAtFraction(1).angleInDegrees, closeTo(45, 1e-9));
+      });
+
+      test('keeps the interior behaviour at a cusp', () {
+        // The derivative of this curve is P1 - P0 + 2(P2 - P1) + (P3 - P2) = 0
+        // at t = 0.5. That is interior, not an endpoint, so no limit applies
+        // and the heading must stay finite and come from the curve itself.
+        final MotionPath path = MotionPath.parse('M0 0 C100 0 0 50 100 -50')!;
+
+        for (var i = 0; i <= 20; i += 1) {
+          expect(path.sampleAtFraction(i / 20).angleInDegrees.isFinite, isTrue);
+        }
+        expect(path.sampleAtFraction(0).angleInDegrees, closeTo(0, 1e-9));
+      });
+    });
   });
 }
