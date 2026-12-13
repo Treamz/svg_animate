@@ -156,7 +156,7 @@ want.
 |---|---|
 | `<animate>` | `values` / `keyTimes` / `keySplines`, `from` / `to` / `by` |
 | `<animateTransform>` | `translate`, `scale`, `rotate`, `skewX`, `skewY` |
-| `<animateMotion>` | `path` and `<mpath>`, `rotate="auto"` / `auto-reverse` |
+| `<animateMotion>` | `path` and `<mpath>`, `rotate="auto"` / `auto-reverse`, `keyPoints` with `keyTimes` |
 | `<set>` | yes |
 | `calcMode` | `linear`, `discrete`, `paced`, `spline` |
 | Timing | `begin` (offsets, lists of them, and the `begin` or `end` of another animation plus an offset), `dur`, `end`, `repeatCount`, `repeatDur`, `fill`, `restart` |
@@ -169,6 +169,11 @@ want.
 | `transform-origin` | resolved against the view box |
 | Animated value types | numbers, lengths, percentages, colors (hex, `rgb()`, `hsl()`, SVG keywords), number lists, transform lists, path data (`d`) |
 | Path morphing | `d` blends between paths with the same commands, absolute or relative, as SVG 2 defines; paths whose commands differ switch halfway |
+
+`keyPoints` with `keyTimes` place an `<animateMotion>` along its path, including
+when `calcMode` is left unset. `calcMode="spline"` reaches each key point at
+the time asked for and moves linearly between them; `keySplines` are not
+applied yet.
 
 Animations that start one another — `begin="dot3.end+0.25s"`, which is how
 most loaders in [svg-spinners](https://github.com/n3r4zzurr0/svg-spinners) are

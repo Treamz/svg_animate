@@ -126,9 +126,8 @@ SvgAttributeAnimation? _parseAnimationElement(
     return _parseMotion(element, elementsById, timing, accumulate: accumulate);
   }
 
-  final String? transformType = isTransform
-      ? attributeByLocalName(element, 'type')?.trim() ?? 'translate'
-      : null;
+  final String? transformType =
+      isTransform ? attributeByLocalName(element, 'type')?.trim() ?? 'translate' : null;
   final List<AnimatableValue>? values = _parseValues(
     element,
     target,
@@ -159,8 +158,7 @@ SvgAttributeAnimation? _parseAnimationElement(
       return null;
     }
   }
-  List<double> keyTimes =
-      authoredKeyTimes ??
+  List<double> keyTimes = authoredKeyTimes ??
       (calcMode == SvgCalcMode.discrete
           ? discreteKeyTimes(values.length)
           : evenKeyTimes(values.length));
@@ -221,12 +219,22 @@ SvgAttributeAnimation? _parseMotion(
   // either side of such a stretch incompatible, and the motion would step
   // rather than move.
   final bool tracksPath = rotate == 'auto' || rotate == 'auto-reverse';
+  final SvgCalcMode calcMode = _parseCalcMode(element, defaultMode: SvgCalcMode.paced);
+  final List<(double, double)>? schedule = _motionSchedule(element, calcMode);
+  if (schedule == null) {
+    // keyPoints were asked for and do not fit. Chrome does not run the motion.
+    return null;
+  }
   final values = <AnimatableValue>[];
+  final keyTimes = <double>[];
   // A fixed rotation never varies and has nothing to be continuous with; only
   // the headings that follow the path go through this.
   final heading = ContinuousHeading();
-  for (var i = 0; i < _motionPathSamples; i += 1) {
-    final MotionPathSample sample = path.sampleAtFraction(i / (_motionPathSamples - 1));
+  for (final (double fraction, double time) in schedule) {
+    final MotionPathSample sample = path.sampleAtFraction(fraction);
+    // The tangent is the direction the path was drawn in, not the direction of
+    // travel. Chrome leaves rotate="auto" pointing along the path when
+    // keyPoints run backwards, so a reverse segment is not flipped here.
     final double angle = switch (rotate) {
       'auto' => heading.next(sample.angleInDegrees),
       'auto-reverse' => heading.next(sample.angleInDegrees + 180),
@@ -238,12 +246,14 @@ SvgAttributeAnimation? _parseMotion(
         if (tracksPath || angle != 0) TransformValue('rotate', <double>[angle]),
       ]),
     );
+    keyTimes.add(time);
   }
 
   return SvgAttributeAnimation(
     attributeName: 'transform',
     values: values,
-    keyTimes: evenKeyTimes(values.length),
+    keyTimes: keyTimes,
+    calcMode: calcMode == SvgCalcMode.discrete ? SvgCalcMode.discrete : SvgCalcMode.linear,
     timing: timing,
     // Motion moves the element within its parent's coordinate system, so it
     // composes outside of any transform the element already has.
@@ -251,6 +261,86 @@ SvgAttributeAnimation? _parseMotion(
     prependsToUnderlyingValue: true,
     accumulate: accumulate,
   );
+}
+
+/// Where along the motion path to sample, and when, or null when `keyPoints`
+/// were given and cannot be run.
+///
+/// Without `keyPoints` the path is sampled evenly by arc length. That is paced
+/// motion, which is the default for `<animateMotion>`, and a `keyTimes` list
+/// on its own is ignored, as Chrome ignores it.
+///
+/// With `keyPoints`, each entry is a fraction along the path and must have a
+/// matching `keyTimes` entry. Chrome honours that pair even when `calcMode` is
+/// left at its default of `paced`, which the spec says should ignore
+/// `keyTimes`. A value outside 0 to 1, a list that does not match, or
+/// `keyPoints` with no `keyTimes`, and Chrome does not run the motion at all.
+///
+/// Between two key points the path is sampled densely, so linear interpolation
+/// of the positions follows the curve instead of cutting the chord. A repeated
+/// key point is a hold: the same position at two times. `calcMode="discrete"`
+/// is one sample per key point, held until the next key time.
+/// `calcMode="spline"` reaches each key point at the asked-for time and moves
+/// linearly between them; `keySplines` are not applied yet.
+List<(double fraction, double time)>? _motionSchedule(XmlElement element, SvgCalcMode calcMode) {
+  final String? rawKeyPoints = attributeByLocalName(element, 'keyPoints');
+  if (rawKeyPoints == null) {
+    return <(double, double)>[
+      for (var i = 0; i < _motionPathSamples; i += 1)
+        (i / (_motionPathSamples - 1), i / (_motionPathSamples - 1)),
+    ];
+  }
+  final List<double>? points = _parseKeyPoints(rawKeyPoints);
+  final String? rawKeyTimes = attributeByLocalName(element, 'keyTimes');
+  final List<double>? times = points == null || rawKeyTimes == null
+      ? null
+      : _parseKeyTimes(
+          rawKeyTimes,
+          points.length,
+          calcMode == SvgCalcMode.discrete ? SvgCalcMode.discrete : SvgCalcMode.linear,
+        );
+  if (points == null || times == null) {
+    return null;
+  }
+  if (calcMode == SvgCalcMode.discrete || points.length == 1) {
+    return <(double, double)>[
+      for (var i = 0; i < points.length; i += 1) (points[i], times[i]),
+    ];
+  }
+  final samples = <(double, double)>[];
+  for (var i = 0; i < points.length - 1; i += 1) {
+    final double from = points[i];
+    final double to = points[i + 1];
+    final double start = times[i];
+    final double end = times[i + 1];
+    final double span = (to - from).abs();
+    // A hold has no distance to sample. Anything else is sampled in proportion
+    // to how much of the path it covers, so a full traversal stays as dense as
+    // the even sampling above.
+    final int steps = span == 0 ? 1 : math.max(1, (_motionPathSamples * span).round());
+    final int first = samples.isEmpty ? 0 : 1;
+    for (var j = first; j <= steps; j += 1) {
+      final double u = j / steps;
+      samples.add((from + (to - from) * u, start + (end - start) * u));
+    }
+  }
+  return samples;
+}
+
+/// The fractions [raw] names, or null when one is missing or outside 0 to 1.
+List<double>? _parseKeyPoints(String raw) {
+  final points = <double>[];
+  for (final String token in raw.split(';')) {
+    if (token.trim().isEmpty) {
+      continue;
+    }
+    final double? value = double.tryParse(token.trim());
+    if (value == null || value < 0 || value > 1) {
+      return null;
+    }
+    points.add(value);
+  }
+  return points.isEmpty ? null : points;
 }
 
 /// How long an animation element runs, apart from when it begins.
