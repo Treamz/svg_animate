@@ -79,7 +79,10 @@ number to the release removes the guess rather than checking it.
    change is spelled.
 
    It works out the next version, renames `## Unreleased` to it, bumps the
-   pubspec, and pushes a branch carrying those two edits and nothing else. It
+   pubspec and the getting-started constraint in the README, and pushes a
+   branch carrying those edits and nothing else. A pull request does not write
+   that constraint: below 1.0.0 a caret pins the minor, and the number is only
+   known once the release has named it. It
    refuses to run if there is no `## Unreleased` section, or if the version it
    arrived at is somehow already on pub.dev.
 

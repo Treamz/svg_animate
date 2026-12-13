@@ -1,8 +1,9 @@
 name: Release
 
 # Prepares a release: works out the next version, gives the accumulated
-# `## Unreleased` notes that number, and pushes a branch carrying just those two
-# edits, then links to the pull request for them.
+# `## Unreleased` notes that number, writes that number into the getting-started
+# constraint, and pushes a branch carrying just those edits, then links to the
+# pull request for them.
 #
 # It stops short of opening that pull request itself, which is not a limitation
 # but the point. A pull request opened with a workflow's own token cannot start
@@ -69,6 +70,16 @@ jobs:
         run: |
           sed -i "s/^## Unreleased$/## $NEXT/" CHANGELOG.md
           sed -i "s/^version: .*/version: $NEXT/" pubspec.yaml
+          # Getting started is what a reader copies. Below 1.0.0 a caret pins
+          # the minor, so a line left at an earlier minor resolves to a version
+          # that does not contain this release. The number is known here and
+          # nowhere a pull request can safely write it. Fail if the line has
+          # moved, rather than publishing the old constraint in silence.
+          sed -i "s/^  svg_animate: \\^[0-9][0-9.]*$/  svg_animate: ^$NEXT/" README.md
+          if ! grep -q "^  svg_animate: \\^${NEXT}$" README.md; then
+            echo "::error::README getting started was not updated to ^$NEXT"
+            exit 1
+          fi
           git --no-pager diff
 
       - name: Push the release branch
@@ -88,7 +99,7 @@ jobs:
           cat >> "$GITHUB_STEP_SUMMARY" <<SUMMARY
           ## Release $NEXT
 
-          Raised from \`$CURRENT\`. The branch \`release/v$NEXT\` carries the version bump and the renamed \`## Unreleased\` heading, and nothing else.
+          Raised from \`$CURRENT\`. The branch \`release/v$NEXT\` carries the version bump, the getting-started constraint, and the renamed \`## Unreleased\` heading, and nothing else.
 
           **[Open the pull request]($compare)**
 
