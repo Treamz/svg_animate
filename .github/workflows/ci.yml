@@ -150,6 +150,16 @@ jobs:
             build: flutter build windows --debug
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # windows-latest's Git bash no longer ships unzip. flutter-action calls it
+      # to unpack the SDK when the tool cache misses, and dies in setup.sh
+      # before it compiles anything. Chocolatey still has unzip; the next step
+      # inherits the path written here.
+      - name: Install unzip for the Flutter action
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          echo "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
