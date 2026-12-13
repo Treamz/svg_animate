@@ -1,3 +1,16 @@
+## Unreleased
+
+* Honours `keyPoints` and `keyTimes` on `<animateMotion>`. They were ignored,
+  so an element that was meant to pause halfway, or to cover the first tenth
+  of a path in half the time, moved at an even pace instead. Each key point is
+  now reached at its key time, including when `calcMode` is left at the
+  default, which Chrome does and the spec says paced should not. A list that
+  does not fit, or a key point outside 0 to 1, does not run, as in Chrome.
+  `keyTimes` on their own, with no `keyPoints`, are still ignored. Between key
+  points the path is sampled densely, so the motion follows the curve rather
+  than cutting the chord. `calcMode="spline"` reaches the key points on time
+  and moves linearly between them; `keySplines` are not applied yet.
+
 ## 0.8.1
 
 * Takes a motion path's heading from the curve's tangent rather than from a

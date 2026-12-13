@@ -406,8 +406,7 @@ void main() {
         expect(
           (rotations[i] - rotations[i - 1]).abs(),
           lessThan(20),
-          reason:
-              'the heading jumped from '
+          reason: 'the heading jumped from '
               '${rotations[i - 1].toStringAsFixed(2)} to ${rotations[i].toStringAsFixed(2)}',
         );
       }
@@ -461,6 +460,134 @@ void main() {
         aroundCorner.toSet().length,
         aroundCorner.length,
         reason: 'the motion should advance on every sample, not stall at the corner',
+      );
+    });
+
+    test('reaches a keyPoint at its keyTime, not halfway along the path', () {
+      // Chrome, paced and linear alike: keyTimes="0;0.5;1" keyPoints="0;0.1;1"
+      // on a 100-long line is at x=10 at half the duration, not x=50.
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 L100 0" dur="4s" fill="freeze"
+                keyTimes="0;0.5;1" keyPoints="0;0.1;1"/>
+          </rect>
+        '''),
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 2), 'a', 'transform'),
+        startsWith('translate(10'),
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 1), 'a', 'transform'),
+        startsWith('translate(5'),
+      );
+    });
+
+    test('holds at a keyPoint that is named twice', () {
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 L100 0" dur="4s" fill="freeze" calcMode="linear"
+                keyTimes="0;0.25;0.75;1" keyPoints="0;0.5;0.5;1"/>
+          </rect>
+        '''),
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 2), 'a', 'transform'),
+        startsWith('translate(50'),
+      );
+      expect(
+        attributeAt(document, const Duration(milliseconds: 500), 'a', 'transform'),
+        startsWith('translate(25'),
+      );
+    });
+
+    test('jumps between keyPoints when calcMode is discrete', () {
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 L100 0" dur="4s" fill="freeze" calcMode="discrete"
+                keyTimes="0;0.5;1" keyPoints="0;1;0.25"/>
+          </rect>
+        '''),
+      );
+      expect(attributeAt(document, const Duration(seconds: 1), 'a', 'transform'),
+          startsWith('translate(0'));
+      expect(attributeAt(document, const Duration(seconds: 3), 'a', 'transform'),
+          startsWith('translate(100'));
+      expect(attributeAt(document, const Duration(seconds: 4), 'a', 'transform'),
+          startsWith('translate(25'));
+    });
+
+    test('keeps the path tangent when keyPoints run backwards', () {
+      // Chrome reports 90 degrees both going up and coming back down. The
+      // tangent is the direction the path was drawn in, not the direction of
+      // travel.
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 L0 100" dur="4s" fill="freeze" rotate="auto"
+                calcMode="linear" keyTimes="0;0.5;1" keyPoints="0;1;0"/>
+          </rect>
+        '''),
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 1), 'a', 'transform'),
+        'translate(0 50) rotate(90)',
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 3), 'a', 'transform'),
+        'translate(0 50) rotate(90)',
+      );
+    });
+
+    test('follows a curve between keyPoints instead of cutting the chord', () {
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 Q50 100 100 0" dur="2s" fill="freeze"
+                calcMode="linear" keyTimes="0;1" keyPoints="0;1"/>
+          </rect>
+        '''),
+      );
+      final String? transform = attributeAt(document, const Duration(seconds: 1), 'a', 'transform');
+      final RegExpMatch? match =
+          RegExp(r'translate\(([0-9.]+) ([0-9.]+)\)').firstMatch(transform ?? '');
+      expect(match, isNotNull, reason: transform);
+      expect(double.parse(match!.group(2)!), greaterThan(20), reason: 'a chord would stay on y=0');
+    });
+
+    test('does not run when keyPoints do not fit', () {
+      for (final String motion in <String>[
+        'keyTimes="0;0.5" keyPoints="0;0.5;1"',
+        'keyPoints="0;1.5" keyTimes="0;1"',
+        'keyPoints="0;0.2"',
+      ]) {
+        final document = AnimatedSvgDocument.parse(
+          svgWith('''
+            <rect id="a" width="4" height="4">
+              <animateMotion path="M0 0 L100 0" dur="4s" calcMode="linear" $motion/>
+            </rect>
+          '''),
+        );
+        expect(document.isAnimated, isFalse, reason: motion);
+        expect(attributeAt(document, const Duration(seconds: 2), 'a', 'transform'), isNull,
+            reason: motion);
+      }
+    });
+
+    test('ignores keyTimes when there are no keyPoints', () {
+      final document = AnimatedSvgDocument.parse(
+        svgWith('''
+          <rect id="a" width="4" height="4">
+            <animateMotion path="M0 0 L100 0" dur="4s" calcMode="linear" keyTimes="0;0.1;1"/>
+          </rect>
+        '''),
+      );
+      expect(
+        attributeAt(document, const Duration(seconds: 2), 'a', 'transform'),
+        startsWith('translate(50'),
       );
     });
 
