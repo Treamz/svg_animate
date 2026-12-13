@@ -298,7 +298,7 @@ Which to reach for:
 | | |
 |---|---|
 | **svg_animate** | Spinners, loaders, animated icons, exports from animation editors. You already use `flutter_svg` and want to keep the dependency list short. |
-| [**full_svg_flutter**](https://pub.dev/packages/full_svg_flutter) | You need filters beyond blur, offset and merge, `d` morphing, or SVGs that carry `<script>`. It covers considerably more of the format, and bundles a QuickJS runtime and `woff2` to do it. |
+| [**full_svg_flutter**](https://pub.dev/packages/full_svg_flutter) | You need filters beyond blur, offset and merge, or SVGs that carry `<script>`. It covers considerably more of the format, and bundles a QuickJS runtime and `woff2` to do it. |
 | [**anim_svg**](https://pub.dev/packages/anim_svg) | You would rather transpile to Lottie and render through the native thorvg engine. |
 | [**flutter_svg**](https://pub.dev/packages/flutter_svg) | The SVG does not animate. |
 | [**lottie**](https://pub.dev/packages/lottie), [**rive**](https://pub.dev/packages/rive) | The animation is authored in those formats to begin with. Both are far more capable than any SVG animation runtime, if you can choose the format. |

@@ -8,6 +8,18 @@
   orbit track — and the rotation advanced in steps wherever two samples shared
   a chord. Lines are unchanged: a line's chord is already its tangent.
 
+* Getting started names the version being published. It still read
+  `svg_animate: ^0.6.0`, and below 1.0.0 a caret constraint pins the minor, so
+  anyone who copied that line resolved to 0.6.x and missed every release since.
+  The release writes the line from the version it has just named, which is the
+  only moment that number is known, so it cannot fall behind again.
+
+* Stops telling a reader to look elsewhere for `d` morphing. The comparison
+  still named it, with filters and `<script>`, as a reason to pick
+  full_svg_flutter. Morphing of `d` has been in since 0.8.0. Filters beyond
+  blur, offset and merge, and `<script>`, are still reasons to look there.
+  That sentence comes from the other package's description, not from running it.
+
 ## 0.8.0
 
 * Morphs `d`. Path data was held as a single keyword, so an animated `d` kept
