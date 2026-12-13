@@ -1,4 +1,4 @@
-## Unreleased
+## 0.8.1
 
 * Takes a motion path's heading from the curve's tangent rather than from a
   flattened chord. Cubics still flatten for position and arc length, but each
